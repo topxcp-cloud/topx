@@ -1,0 +1,136 @@
+/* gallery-polish.css — import AFTER gallery.css (Gallery.tsx and GalleryEvent.tsx already do).
+   Goal: one consistent look (soft borders + soft shadows) instead of mixing thin editorial
+   styling in the hero with heavy black borders / hard offset shadows everywhere else. */
+
+.tgx{--tg-r:20px;--tg-shadow:0 1px 2px rgba(20,20,20,.05),0 12px 32px -12px rgba(20,20,20,.18)}
+
+/* ---------- buttons ---------- */
+.tgx-btn{border:0;border-radius:10px;box-shadow:0 8px 20px -8px rgba(255,122,26,.6)}
+.tgx-btn:hover{transform:translateY(-2px);box-shadow:0 12px 24px -8px rgba(255,122,26,.7)}
+.tgx-btn-ghost{border:1.5px solid var(--tg-k);box-shadow:none}
+.tgx-btn-ghost:hover{box-shadow:none}
+.tgx-hero .tgx-btn{border-radius:10px;box-shadow:0 8px 20px -8px rgba(255,122,26,.6)}
+.tgx-hero .tgx-btn:hover{transform:translateY(-2px);box-shadow:0 12px 24px -8px rgba(255,122,26,.7)}
+.tgx-hero .tgx-btn-ghost{box-shadow:none}
+.tgx-hero .tgx-btn-ghost:hover{box-shadow:none}
+
+/* ---------- hero ---------- */
+.tgx-hero{padding:88px 0 72px}
+.tgx-hero p{margin:22px auto 28px}
+.tgx-actions{margin-bottom:44px}
+.tgx-stats{display:inline-flex;margin:0;padding:18px 8px;background:#fff;border:1px solid var(--tg-line);border-radius:16px;box-shadow:var(--tg-shadow)}
+.tgx-stats li{padding:0 32px}
+
+/* slideshow: soft floating frame instead of black border + orange hard shadow */
+.tgx-slider{margin:0 auto 40px;border:0;border-radius:var(--tg-r);box-shadow:0 40px 80px -30px rgba(20,20,20,.45),0 0 0 1px rgba(20,20,20,.08)}
+.tgx-sl-nav{border:0;background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.tgx-slide figcaption{background:rgba(20,20,20,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-weight:500}
+.tgx-sl-pause{position:absolute;top:12px;right:12px;z-index:3;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:0;background:rgba(20,20,20,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;cursor:pointer;transition:background .15s}
+.tgx-sl-pause:hover{background:var(--tg-o)}
+
+/* ---------- category tabs: segmented control ---------- */
+.tgx-tabs{flex-wrap:nowrap;width:max-content;max-width:100%;margin:0 auto 36px;padding:5px;gap:4px;overflow-x:auto;background:#fff;border:1px solid var(--tg-line);border-radius:999px;box-shadow:var(--tg-shadow)}
+.tgx-tabs button{border:0;background:transparent;padding:9px 18px;color:var(--tg-g);white-space:nowrap;transition:background .2s,color .2s}
+.tgx-tabs button:hover{color:var(--tg-k)}
+.tgx-tabs button.on{background:var(--tg-k);color:#fff}
+.tgx-tabs button.on span{opacity:1;color:var(--tg-o2)}
+
+/* ---------- event cards ---------- */
+.tgx-card{border:1px solid var(--tg-line);border-radius:var(--tg-r);box-shadow:var(--tg-shadow);transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s,border-color .3s}
+.tgx-card:hover{transform:translateY(-6px);border-color:rgba(255,122,26,.55);box-shadow:0 24px 48px -20px rgba(255,122,26,.45),0 2px 4px rgba(20,20,20,.06)}
+.tgx-img{overflow:hidden}
+.tgx-img img{transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.tgx-card:hover .tgx-img img{transform:scale(1.05)}
+.tgx-img::after{content:"";position:absolute;inset:auto 0 0;height:45%;background:linear-gradient(to top,rgba(20,20,20,.35),transparent);pointer-events:none}
+.tgx-badge,.tgx-date{z-index:1;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 2px 8px rgba(20,20,20,.15)}
+.tgx-date{background:rgba(255,255,255,.92)}
+.tgx-foot{display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding-top:14px;border-top:1px solid var(--tg-line)}
+.tgx-count{display:inline;margin:0}
+.tgx-more{display:inline-flex;align-items:center;gap:6px;font-size:.88rem;font-weight:600;color:var(--tg-k);transition:color .2s}
+.tgx-more svg{transition:transform .2s}
+.tgx-card:hover .tgx-more{color:var(--tg-o)}
+.tgx-card:hover .tgx-more svg{transform:translateX(4px)}
+
+/* ---------- sponsors ---------- */
+.tgx-spons>*{border:1px solid var(--tg-line);background:#fff;box-shadow:var(--tg-shadow)}
+
+/* ---------- event page ---------- */
+.tgx-cover{border:0;box-shadow:0 30px 60px -24px rgba(20,20,20,.4)}
+.tgx-ctabox{border:1px solid var(--tg-line);box-shadow:var(--tg-shadow)}
+
+/* photo collection: masonry keeps each photo's natural shape (no more cropped faces) */
+.tgx-photos{display:block;columns:3 240px;column-gap:16px}
+.tgx-photos button{position:relative;display:block;width:100%;margin:0 0 16px;break-inside:avoid;border-radius:14px;box-shadow:var(--tg-shadow)}
+.tgx-photos img{height:auto;aspect-ratio:auto}
+
+/* lightbox */
+.tgx-lightbox{background:rgba(10,10,10,.94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.tgx-lb-close,.tgx-lb-nav{border:0;background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.tgx-lb-count{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font-size:.85rem;font-weight:600}
+
+/* ---------- accessibility ---------- */
+/* the old reduced-motion rule excluded the slideshow, so it kept moving for everyone */
+@media(prefers-reduced-motion:reduce){
+  .tgx-slide,.tgx-slide *,.tgx-card,.tgx-img img{animation:none!important;transition:none!important}
+  .tgx-sl-bar{display:none}
+}
+
+@media(max-width:760px){
+  .tgx-stats li{padding:0 18px}
+  .tgx-slider{box-shadow:0 24px 48px -24px rgba(20,20,20,.45),0 0 0 1px rgba(20,20,20,.08)}
+}
+
+.tgx-lightbox .tgx-lb-count{max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- hero photo carousel: edge-to-edge, several photos visible, next ones peek in ---------- */
+.tgx-car{position:relative;width:100vw;margin:0 0 0 calc(50% - 50vw);text-align:left}
+.tgx-car-track{--pad:max(20px,calc(50vw - 520px));display:flex;align-items:flex-start;gap:16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:var(--pad);scrollbar-width:none;padding:14px var(--pad) 56px;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.tgx-car-track::-webkit-scrollbar{display:none}
+.tgx-car-track.dragging{scroll-snap-type:none;cursor:grabbing}
+.tgx-cc{position:relative;flex:0 0 clamp(230px,26vw,330px);aspect-ratio:4/5;padding:0;border:0;overflow:hidden;border-radius:18px;background:#e9e4de;scroll-snap-align:start;cursor:inherit;box-shadow:0 18px 36px -18px rgba(20,20,20,.45);transition:transform .4s cubic-bezier(.2,.7,.2,1),box-shadow .3s}
+.tgx-cc:nth-child(even){margin-top:26px}
+.tgx-cc img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;display:block;pointer-events:none;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.tgx-cc::after{content:"";position:absolute;inset:auto 0 0;height:45%;background:linear-gradient(to top,rgba(20,20,20,.6),transparent);opacity:0;transition:opacity .3s;pointer-events:none}
+.tgx-cc-cap{position:absolute;left:16px;bottom:14px;z-index:1;padding-right:16px;color:#fff;font-size:.85rem;font-weight:600;text-align:left;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s}
+.tgx-cc:hover,.tgx-cc:focus-visible{transform:translateY(-6px);box-shadow:0 26px 44px -20px rgba(255,122,26,.55)}
+.tgx-cc:hover img{transform:scale(1.05)}
+.tgx-cc:hover::after,.tgx-cc:focus-visible::after{opacity:1}
+.tgx-cc:hover .tgx-cc-cap,.tgx-cc:focus-visible .tgx-cc-cap{opacity:1;transform:none}
+@media(hover:none){.tgx-cc::after{opacity:1}.tgx-cc-cap{opacity:1;transform:none}}
+.tgx-car-ctl{display:flex;align-items:center;justify-content:center;gap:18px;margin:-20px 0 36px}
+.tgx-car-btn{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid var(--tg-line);background:#fff;color:var(--tg-k);box-shadow:var(--tg-shadow);cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.tgx-car-btn:hover{background:var(--tg-o);border-color:var(--tg-o);color:#fff}
+.tgx-car-count{min-width:70px;text-align:center;font-size:.85rem;letter-spacing:.12em;color:var(--tg-g);font-variant-numeric:tabular-nums}
+.tgx-car-count b{color:var(--tg-k);font-weight:700}
+@media(max-width:760px){.tgx-car-track{gap:12px;padding-bottom:48px}.tgx-cc:nth-child(even){margin-top:18px}}
+
+@media(max-width:640px){
+  .tgx-wrap{padding-inline:16px}
+  .tgx-hero{padding:56px 0 48px}
+  .tgx-hero h1{font-size:clamp(2rem,10vw,3rem);letter-spacing:.03em}
+  .tgx-hero p{font-size:.95rem;line-height:1.6}
+  .tgx-actions{gap:10px;margin-bottom:32px}
+  .tgx-hero .tgx-btn{padding:12px 18px}
+  .tgx-stats{display:flex;width:100%;justify-content:space-around;gap:0;padding:14px 4px}
+  .tgx-stats li{flex:1;min-width:0;padding:0 8px;font-size:.62rem;letter-spacing:.06em}
+  .tgx-stats b{font-size:1.65rem}
+  .tgx-sec,.tgx-ev{padding:52px 0}
+  .tgx-grid{grid-template-columns:minmax(0,1fr);gap:16px}
+  .tgx-tabs{width:100%;justify-content:flex-start;border-radius:14px;margin-bottom:24px}
+  .tgx-tabs button{padding:10px 14px}
+  .tgx-body{padding:16px}
+  .tgx-body h3{font-size:1.25rem}
+  .tgx-foot{gap:10px;flex-wrap:wrap}
+  .tgx-badge,.tgx-date{padding:5px 9px;font-size:.72rem}
+  .tgx-ev-in{gap:24px}
+  .tgx-photos{columns:2 140px;column-gap:10px;margin-top:24px}
+  .tgx-photos button{margin-bottom:10px}
+  .tgx-lightbox{padding:12px}
+  .tgx-lightbox>img{max-width:100%;max-height:80vh}
+  .tgx-lb-close,.tgx-lb-nav{width:40px;height:40px}
+  .tgx-lb-nav.prev{left:8px}
+  .tgx-lb-nav.next{right:8px}
+  .tgx-lb-count{bottom:12px}
+  .tgx-cta{padding:48px 0}
+  .tgx-ctabox{padding:36px 18px}
+}

@@ -1,6 +1,7 @@
 'use client';
 import React from 'react';
 import Link from 'next/link';
+import { GALLERY_SOCIALS } from '../../../layout/social-links';
 import styles from './AppFooter.module.css';
 
 /**
@@ -38,6 +39,25 @@ export default function AppFooter() {
               <span className={styles.statusDot} aria-hidden="true" />
               <span>Multi-Judge Verification Active</span>
             </div>
+
+            <div className={styles.socials}>
+              <h3 className={styles.socialTitle}>Follow us</h3>
+              <div className={styles.socialLinks} aria-label="TOP-X on social media">
+                {GALLERY_SOCIALS.map(item => (
+                  <a
+                    key={item.key}
+                    href={item.href}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    aria-label={item.label}
+                    title={item.label}
+                    style={{ '--brand': item.color }}
+                  >
+                    {item.icon}
+                  </a>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* Column 2: Explore */}
@@ -48,6 +68,7 @@ export default function AppFooter() {
               <li><Link href="/progress" className={styles.linkItem}>Weekly Tasks</Link></li>
               <li><Link href="/leaderboard" className={styles.linkItem}>Batch Leaderboard</Link></li>
               <li><Link href="/events" className={styles.linkItem}>Campus Events</Link></li>
+              <li><Link href="/gallery" className={styles.linkItem}>Gallery</Link></li>
             </ul>
           </div>
 

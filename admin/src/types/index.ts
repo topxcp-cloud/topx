@@ -178,3 +178,34 @@ export interface StreakRewardClaim {
   longestStreak: number;
   claimedAt: string;
 }
+
+export interface GalleryPhoto {
+  id: string;
+  url: string;
+}
+
+export interface GalleryCategoryRecord {
+  id: string;
+  label: string;
+}
+
+export interface GalleryEventRecord {
+  id: string;
+  title: string;
+  category: string;
+  date: string;
+  description: string;
+  showOnWebsite: boolean;
+  coverImageId?: string;
+  coverUrl: string;
+  photoCount: number;
+  photos: GalleryPhoto[];
+}
+
+export interface GallerySponsorRecord {
+  id: string;
+  name: string;
+  website: string;
+  tagline: string;
+  logoUrl: string;
+}

@@ -97,6 +97,45 @@
   flex-shrink: 0;
 }
 
+.socials {
+  margin-top: 20px;
+}
+
+.socialTitle {
+  margin: 0 0 10px;
+  color: #0d0d0f;
+  font-family: var(--font-display, 'Space Grotesk', -apple-system, sans-serif);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.socialLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.socialLinks a {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1.5px solid #0d0d0f;
+  border-radius: 9px;
+  background: #fff;
+  color: #0d0d0f;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.socialLinks a:hover {
+  transform: translateY(-2px);
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+
 /* Column 5 - Initiative (Far right) */
 .initiativeCol {
   display: flex;

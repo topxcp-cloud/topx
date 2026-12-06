@@ -14,7 +14,8 @@ import {
   Layers,
   Compass,
   BookOpen,
-  CalendarDays
+  CalendarDays,
+  Images
 } from 'lucide-react';
 
 function NavRollText({ text }) {
@@ -233,6 +234,7 @@ export default function AppHeader({ onOpenAuth }) {
   const isTasksActive = pathname === '/progress';
   const isLeaderboardActive = pathname === '/leaderboard';
   const isEventsActive = pathname === '/events';
+  const isGalleryActive = pathname === '/gallery' || (pathname || '').startsWith('/gallery/');
   const isGuidesActive = pathname === '/contests';
   const isProfileActive = pathname === '/profile' || pathname === '/settings';
 
@@ -341,6 +343,16 @@ export default function AppHeader({ onOpenAuth }) {
           onClick={() => { setProfileMenuOpen(false); setResourcesMenuOpen(false); setMobileDrawerOpen(false); }}
         >
           <NavRollText text="Events" />
+        </Link>
+        <Link
+          href="/gallery"
+          className={`nav-tab-btn ${isGalleryActive ? 'active' : ''}`}
+          onMouseEnter={(e) => updateIndicatorToEl(e.currentTarget)}
+          onFocus={(e) => updateIndicatorToEl(e.currentTarget)}
+          onBlur={resetIndicatorToActive}
+          onClick={() => { setProfileMenuOpen(false); setResourcesMenuOpen(false); setMobileDrawerOpen(false); }}
+        >
+          <NavRollText text="Gallery" />
         </Link>
         <Link
           href={user ? '/profile' : '/login'}
@@ -641,6 +653,7 @@ export default function AppHeader({ onOpenAuth }) {
           <button type="button" className={`nav-tab-btn ${isTasksActive ? 'active' : ''}`} onClick={() => navigateTo('/progress')}>Weekly Tasks</button>
           <button type="button" className={`nav-tab-btn ${isLeaderboardActive ? 'active' : ''}`} onClick={() => navigateTo('/leaderboard')}>Leaderboard</button>
           <button type="button" className={`nav-tab-btn ${isEventsActive ? 'active' : ''}`} onClick={() => navigateTo('/events')}><CalendarDays size={16} /> Event Registration</button>
+          <button type="button" className={`nav-tab-btn ${isGalleryActive ? 'active' : ''}`} onClick={() => navigateTo('/gallery')}><Images size={16} /> Gallery</button>
           <button type="button" className={`nav-tab-btn ${isProfileActive ? 'active' : ''}`} onClick={() => navigateTo(user ? '/profile' : '/login')}>Profile</button>
           {user ? (
             <button type="button" className="nav-tab-btn" onClick={handleLogout} style={{ color: 'var(--hard)', marginTop: '16px' }}>Sign Out ({user.name || 'Member'})</button>

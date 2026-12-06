@@ -1,5 +1,5 @@
 // Admin API service — centralized HTTP client for all admin panel API calls
-import type { EventField, EventRecord, EventRegistration, StreakRewardClaim } from '../types';
+import type { EventField, EventRecord, EventRegistration, GalleryCategoryRecord, GalleryEventRecord, GalleryPhoto, GallerySponsorRecord, StreakRewardClaim } from '../types';
 
 const API_BASE = '';  // Proxied through Next.js rewrites to backend
 
@@ -156,3 +156,63 @@ export const exportEventRegistrations = (id: string) =>
 
 export const getStreakRewardClaims = () =>
   request<{ claims: StreakRewardClaim[] }>('/api/admin/streak-rewards');
+
+// Gallery (events, photos, sponsors)
+export const getGallery = () =>
+  request<{ events: GalleryEventRecord[]; sponsors: GallerySponsorRecord[]; categories: GalleryCategoryRecord[] }>('/api/admin/gallery');
+
+export const saveGalleryCategory = (label: string, id?: string) =>
+  request<{ category: GalleryCategoryRecord }>(id
+    ? `/api/admin/gallery/categories/${encodeURIComponent(id)}`
+    : '/api/admin/gallery/categories', {
+      method: id ? 'PUT' : 'POST',
+      body: JSON.stringify({ label })
+    });
+
+export const deleteGalleryCategory = (id: string) =>
+  request<{ success: boolean }>(`/api/admin/gallery/categories/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+export const saveGalleryEvent = (event: {
+  title: string;
+  category: string;
+  date: string;
+  description: string;
+  showOnWebsite: boolean;
+  coverImageId?: string;
+}, id?: string) =>
+  request<{ event: { id: string } }>(id
+    ? `/api/admin/gallery/events/${encodeURIComponent(id)}`
+    : '/api/admin/gallery/events', {
+      method: id ? 'PUT' : 'POST',
+      body: JSON.stringify(event)
+    });
+
+export const deleteGalleryEvent = (id: string) =>
+  request<{ success: boolean }>(`/api/admin/gallery/events/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+export const uploadGalleryPhoto = (eventId: string, imageData: string) =>
+  request<{ photo: GalleryPhoto }>(`/api/admin/gallery/events/${encodeURIComponent(eventId)}/photos`, {
+    method: 'POST',
+    body: JSON.stringify({ imageData })
+  });
+
+export const deleteGalleryPhoto = (id: string) =>
+  request<{ success: boolean }>(`/api/admin/gallery/photos/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+export const saveGallerySponsor = (sponsor: {
+  name: string;
+  website: string;
+  tagline: string;
+  logoUrl: string;
+  logoData?: string;
+  removeLogo?: boolean;
+}, id?: string) =>
+  request<{ sponsor: GallerySponsorRecord }>(id
+    ? `/api/admin/gallery/sponsors/${encodeURIComponent(id)}`
+    : '/api/admin/gallery/sponsors', {
+      method: id ? 'PUT' : 'POST',
+      body: JSON.stringify(sponsor)
+    });
+
+export const deleteGallerySponsor = (id: string) =>
+  request<{ success: boolean }>(`/api/admin/gallery/sponsors/${encodeURIComponent(id)}`, { method: 'DELETE' });
