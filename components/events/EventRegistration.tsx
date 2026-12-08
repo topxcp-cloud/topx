@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, ExternalLink, Linkedin, MapPin, UsersRound } from 'lucide-react';
+import { CalendarDays, Clock3, ExternalLink, Linkedin, MapPin, UsersRound } from 'lucide-react';
 import AppHeader from '../legacy-src/components/shell/AppHeader.jsx';
 import AppFooter from '../legacy-src/components/shell/AppFooter.jsx';
 import styles from './EventRegistration.module.css';
@@ -32,6 +32,15 @@ type PublicEvent = {
   fields: EventField[];
 };
 
+function formatEventDateTime(value: string) {
+  const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+  if (!match) return { date: 'To be announced', time: '' };
+  return {
+    date: `${match[3]}/${match[2]}/${match[1]}`,
+    time: match[4] ? `${match[4]}:${match[5]}` : ''
+  };
+}
+
 export default function EventRegistration() {
   const router = useRouter();
   const [events, setEvents] = useState<PublicEvent[]>([]);
@@ -41,6 +50,7 @@ export default function EventRegistration() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [emailNotice, setEmailNotice] = useState('');
   const formRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -61,6 +71,7 @@ export default function EventRegistration() {
     setValues({});
     setError('');
     setSuccess('');
+    setEmailNotice('');
   };
 
   useEffect(() => {
@@ -73,6 +84,7 @@ export default function EventRegistration() {
     setSubmitting(true);
     setError('');
     setSuccess('');
+    setEmailNotice('');
     try {
       const response = await fetch(`/api/events/${encodeURIComponent(selectedEvent.id)}/register`, {
         method: 'POST',
@@ -81,7 +93,23 @@ export default function EventRegistration() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not submit your registration.');
-      setSuccess(`You are registered for ${selectedEvent.title}.`);
+      const emailField = selectedEvent.fields.find(field => field.type === 'email');
+      const emailAddress = emailField ? String(values[emailField.key] || '') : '';
+      const deliveryText = data.emailStatus === 'sent'
+        ? `A confirmation was sent to ${emailAddress}.`
+        : data.emailStatus === 'scheduled'
+          ? `Your confirmation is scheduled for ${new Date(data.emailScheduledAt).toLocaleString()}.`
+          : data.emailStatus === 'manual'
+            ? 'The event team will send your confirmation later.'
+            : data.emailRetryAfter
+              ? `Gmail reached its daily sending limit. We will automatically retry after ${new Date(data.emailRetryAfter).toLocaleString()}.`
+              : 'Your confirmation could not be sent yet; the event team can retry it.';
+      setSuccess(`You are registered for ${selectedEvent.title}. Ticket number: ${data.ticketNumber}. ${deliveryText}`);
+      setEmailNotice(data.emailStatus === 'failed'
+        ? data.emailRetryAfter
+          ? 'Please save your ticket number. Your confirmation email is queued for an automatic retry.'
+          : 'Please save your ticket number. The event team has been notified that the email needs a retry.'
+        : '');
       setValues({});
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not submit your registration.');
@@ -161,9 +189,16 @@ export default function EventRegistration() {
                 <div>
                   <div className={styles.eventMetaChips}>
                     {event.startsAt ? (
-                      <span className={styles.metaChip}>
-                        <CalendarDays size={14} /> {new Date(event.startsAt).toLocaleString()}
-                      </span>
+                      <>
+                        <span className={styles.metaChip}>
+                          <CalendarDays size={14} /> {formatEventDateTime(event.startsAt).date}
+                        </span>
+                        {formatEventDateTime(event.startsAt).time ? (
+                          <span className={styles.metaChip}>
+                            <Clock3 size={14} /> {formatEventDateTime(event.startsAt).time}
+                          </span>
+                        ) : null}
+                      </>
                     ) : null}
                     {event.location ? (
                       <span className={styles.metaChip}>
@@ -261,6 +296,7 @@ export default function EventRegistration() {
               ))}
               {error ? <p className={styles.error} role="alert">{error}</p> : null}
               {success ? <p className={styles.success} role="status">{success}</p> : null}
+              {emailNotice ? <p className={styles.error} role="status">{emailNotice}</p> : null}
               <button className={styles.submitButton} type="submit" disabled={submitting}>
                 {submitting ? 'Submitting…' : 'Submit registration'}
               </button>

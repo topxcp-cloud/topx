@@ -1,0 +1,38 @@
+name: Send Scheduled Event Emails
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: topx-event-email-delivery
+  cancel-in-progress: false
+
+jobs:
+  deliver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Process due TOP-X event confirmation emails
+        env:
+          APP_ORIGIN: ${{ secrets.APP_ORIGIN || secrets.VERCEL_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "$APP_ORIGIN" ] || [ -z "$CRON_SECRET" ]; then
+            echo "APP_ORIGIN and CRON_SECRET must be configured in GitHub Repository Secrets."
+            exit 1
+          fi
+
+          BASE_URL="${APP_ORIGIN%/}"
+          if [[ ! "$BASE_URL" =~ ^https?:// ]]; then BASE_URL="https://$BASE_URL"; fi
+          RESPONSE=$(curl --silent --show-error --max-time 55 -w "\nHTTP_STATUS:%{http_code}" -X POST \
+            "$BASE_URL/api/cron/send-event-emails" \
+            -H "Authorization: Bearer $CRON_SECRET" -H "Content-Type: application/json")
+          HTTP_BODY=$(printf '%s\n' "$RESPONSE" | sed '$d')
+          HTTP_STATUS=$(printf '%s\n' "$RESPONSE" | tail -n1 | cut -d':' -f2)
+          if [ "$HTTP_STATUS" != "200" ]; then
+            echo "Scheduled event email processing failed (HTTP $HTTP_STATUS): $HTTP_BODY"
+            exit 1
+          fi
+          echo "$HTTP_BODY"

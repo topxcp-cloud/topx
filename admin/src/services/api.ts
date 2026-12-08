@@ -122,12 +122,22 @@ export const saveEvent = (event: {
   startsAt: string;
   imageUrl: string;
   imageData: string;
+  ticketPrefix: string;
+  includeTicketQr: boolean;
+  ticketTemplateData: string;
+  ticketQrX: number;
+  ticketQrY: number;
+  ticketQrSize: number;
   eventUrl: string;
   eventLinkType: 'linkedin' | 'custom';
   eventLinkLabel: string;
   status: 'open' | 'closed';
   showOnWebsite?: boolean;
   fields: EventField[];
+  emailMode: 'immediate' | 'scheduled' | 'manual';
+  emailScheduledAt: string;
+  emailSubject: string;
+  emailBody: string;
 }, id?: string) =>
   request<{ event: EventRecord }>(id
     ? `/api/admin/events/${encodeURIComponent(id)}`
@@ -148,6 +158,18 @@ export const getEventRegistrations = (id: string, query = '') => {
     `/api/admin/events/${encodeURIComponent(id)}/registrations${qs}`
   );
 };
+
+export const sendEventRegistrationEmail = (eventId: string, registrationId: string) =>
+  request<{ success: boolean; registrationId: string; ticketNumber: string; emailStatus: 'sent' }>(
+    `/api/admin/events/${encodeURIComponent(eventId)}/registrations/${encodeURIComponent(registrationId)}/send-email`,
+    { method: 'POST', body: JSON.stringify({}) }
+  );
+
+export const sendAllEventRegistrationEmails = (eventId: string, scope: 'all' | 'sent' | 'unsent') =>
+  request<{ success: boolean; queued: number }>(
+    `/api/admin/events/${encodeURIComponent(eventId)}/registrations/send-all`,
+    { method: 'POST', body: JSON.stringify({ scope }) }
+  );
 
 export const exportEventRegistrations = (id: string) =>
   fetch(`${API_BASE}/api/admin/events/${encodeURIComponent(id)}/export`, {

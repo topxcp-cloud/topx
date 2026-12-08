@@ -146,12 +146,22 @@ export interface EventRecord {
   startsAt: string;
   imageUrl?: string;
   imageData?: string;
+  ticketPrefix?: string;
+  includeTicketQr?: boolean;
+  ticketTemplateData?: string;
+  ticketQrX?: number;
+  ticketQrY?: number;
+  ticketQrSize?: number;
   eventUrl?: string;
   eventLinkType?: 'linkedin' | 'custom';
   eventLinkLabel?: string;
   status: 'open' | 'closed';
   showOnWebsite?: boolean;
   fields: EventField[];
+  emailMode?: 'immediate' | 'scheduled' | 'manual';
+  emailScheduledAt?: string;
+  emailSubject?: string;
+  emailBody?: string;
   registrationCount?: number;
   createdAt?: string;
 }
@@ -162,6 +172,13 @@ export interface EventRegistration {
   email: string;
   values: Record<string, string | boolean>;
   createdAt: string;
+  ticketNumber?: string;
+  emailStatus?: 'sending' | 'sent' | 'scheduled' | 'queued' | 'manual' | 'failed' | 'legacy';
+  emailScheduledAt?: string;
+  emailSentAt?: string;
+  emailStartedAt?: string;
+  emailError?: string;
+  emailRetryAfter?: string;
 }
 
 export interface StreakRewardClaim {

@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../../src/components/AdminLayout';
-import { exportEventRegistrations, getEventRegistrations, getEvents, saveEvent, deleteEvent } from '../../src/services/api';
+import { exportEventRegistrations, getEventRegistrations, getEvents, saveEvent, deleteEvent, sendEventRegistrationEmail, sendAllEventRegistrationEmails } from '../../src/services/api';
 import { EventField, EventFieldType, EventRecord, EventRegistration } from '../../src/types';
-import { CalendarDays, Check, CircleAlert, Download, Plus, Search, Trash2, X } from 'lucide-react';
+import { CalendarDays, Check, CircleAlert, Download, Plus, QrCode, Search, Send, Trash2, X } from 'lucide-react';
 import styles from './events.module.css';
 
 const defaultFields: EventField[] = [
@@ -13,52 +13,167 @@ const defaultFields: EventField[] = [
   { id: 'phone-number', key: 'phone', label: 'Phone number', type: 'phone', required: false, options: [] }
 ];
 
+const defaultEmailSubject = 'Registration confirmed: {{eventTitle}}';
+const defaultEmailBody = [
+  'Hi {{name}},',
+  '',
+  'You are registered for {{eventTitle}}.',
+  'Date: {{eventDate}}',
+  'Location: {{location}}',
+  'Ticket number: {{ticketNumber}}',
+  '',
+  '{{qrCode}}',
+  '',
+  '- TOP-X'
+].join('\n');
+
+async function compressImageToJpeg(file: File, targetBytes: number, maxBytes = targetBytes) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const maxDimension = 1600;
+    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Your browser could not prepare this image.');
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+    let quality = 0.82;
+    let blob: Blob | null = null;
+    for (let attempt = 0; attempt < 7; attempt++) {
+      blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+      if (blob && blob.size <= targetBytes) break;
+      quality = Math.max(0.45, quality - 0.08);
+    }
+    if (!blob || blob.size > maxBytes) {
+      throw new Error('This image could not be compressed small enough. Choose a simpler or smaller image.');
+    }
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the compressed image.'));
+      reader.onerror = () => reject(new Error('Could not read the compressed image.'));
+      reader.readAsDataURL(blob);
+    });
+    return { dataUrl, width: canvas.width, height: canvas.height };
+  } finally {
+    bitmap.close();
+  }
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
 type EventForm = {
   title: string;
   description: string;
   location: string;
-  startsAt: string;
+  startsDate: string;
+  startsTime: string;
   imageUrl: string;
   imageData: string;
+  ticketPrefix: string;
+  includeTicketQr: boolean;
+  ticketTemplateData: string;
+  ticketQrX: number;
+  ticketQrY: number;
+  ticketQrSize: number;
   eventUrl: string;
   eventLinkType: 'linkedin' | 'custom';
   eventLinkLabel: string;
   status: 'open' | 'closed';
   showOnWebsite: boolean;
   fields: EventField[];
+  emailMode: 'immediate' | 'scheduled' | 'manual';
+  emailScheduledAt: string;
+  emailSubject: string;
+  emailBody: string;
 };
+
+function dateTimeLocalValue(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+function eventDateValue(value: string) {
+  return String(value || '').match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || '';
+}
+
+function eventTimeValue(value: string) {
+  return String(value || '').match(/[T ](\d{2}:\d{2})/)?.[1] || '';
+}
+
+function formatEventDate(value: string) {
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : 'To be announced';
+}
+
+function ensureEventTimePlaceholder(template: string) {
+  if (/\{\{\s*eventTime\s*\}\}/.test(template)) return template;
+  const dateLine = /^([ \t]*Date:[ \t]*\{\{\s*eventDate\s*\}\}[ \t]*)$/m;
+  if (dateLine.test(template)) return template.replace(dateLine, '$1\nTime: {{eventTime}}');
+  return `${template.trimEnd()}\nTime: {{eventTime}}`;
+}
 
 function blankEvent(): EventForm {
   return {
     title: '',
     description: '',
     location: '',
-    startsAt: '',
+    startsDate: '',
+    startsTime: '',
     imageUrl: '',
     imageData: '',
+    ticketPrefix: 'TOPX',
+    includeTicketQr: true,
+    ticketTemplateData: '',
+    ticketQrX: 50,
+    ticketQrY: 50,
+    ticketQrSize: 38,
     eventUrl: '',
     eventLinkType: 'custom',
     eventLinkLabel: 'Event details',
     status: 'open',
     showOnWebsite: true,
-    fields: defaultFields.map(field => ({ ...field }))
+    fields: defaultFields.map(field => ({ ...field })),
+    emailMode: 'immediate',
+    emailScheduledAt: '',
+    emailSubject: defaultEmailSubject,
+    emailBody: defaultEmailBody
   };
 }
 
 function eventToForm(event: EventRecord): EventForm {
+  const storedMode = event.emailMode || 'immediate';
+  const storedSchedule = event.emailScheduledAt || '';
+  const scheduleIsFuture = Number.isFinite(Date.parse(storedSchedule)) && Date.parse(storedSchedule) > Date.now();
+  const emailMode = storedMode === 'scheduled' && !scheduleIsFuture ? 'immediate' : storedMode;
   return {
     title: event.title,
     description: event.description || '',
     location: event.location || '',
-    startsAt: event.startsAt || '',
+    startsDate: eventDateValue(event.startsAt),
+    startsTime: eventTimeValue(event.startsAt),
     imageUrl: event.imageUrl || '',
     imageData: event.imageData || '',
+    ticketPrefix: event.ticketPrefix || 'TOPX',
+    includeTicketQr: event.includeTicketQr !== false,
+    ticketTemplateData: event.ticketTemplateData || '',
+    ticketQrX: typeof event.ticketQrX === 'number' && Number.isInteger(event.ticketQrX) ? event.ticketQrX : 50,
+    ticketQrY: typeof event.ticketQrY === 'number' && Number.isInteger(event.ticketQrY) ? event.ticketQrY : 50,
+    ticketQrSize: typeof event.ticketQrSize === 'number' && Number.isInteger(event.ticketQrSize) ? event.ticketQrSize : 38,
     eventUrl: event.eventUrl || '',
     eventLinkType: event.eventLinkType === 'linkedin' ? 'linkedin' : 'custom',
     eventLinkLabel: event.eventLinkLabel || 'Event details',
     status: event.status || 'open',
     showOnWebsite: event.showOnWebsite !== false,
-    fields: event.fields.map(field => ({ ...field, options: [...(field.options || [])] }))
+    fields: event.fields.map(field => ({ ...field, options: [...(field.options || [])] })),
+    emailMode,
+    emailScheduledAt: emailMode === 'scheduled' ? dateTimeLocalValue(storedSchedule) : '',
+    emailSubject: event.emailSubject || defaultEmailSubject,
+    emailBody: ensureEventTimePlaceholder(event.emailBody || defaultEmailBody)
   };
 }
 
@@ -73,11 +188,27 @@ export default function EventsAdminPage() {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [compressingImage, setCompressingImage] = useState(false);
+  const [preparingTicketTemplate, setPreparingTicketTemplate] = useState(false);
+  const [ticketTemplateSize, setTicketTemplateSize] = useState<{ width: number; height: number } | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [sendingRegistrationId, setSendingRegistrationId] = useState('');
+  const [queueingAllEmails, setQueueingAllEmails] = useState(false);
+  const [bulkEmailScope, setBulkEmailScope] = useState<'all' | 'sent' | 'unsent'>('unsent');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const selectedEvent = events.find(event => event.id === selectedId) || null;
+  const ticketQrPreview = ticketTemplateSize && form.ticketTemplateData
+    ? (() => {
+      const { width, height } = ticketTemplateSize;
+      const side = Math.min(width, height) * form.ticketQrSize / 100;
+      return {
+        width: side / width * 100,
+        x: clamp(form.ticketQrX, side / width * 50, 100 - side / width * 50),
+        y: clamp(form.ticketQrY, side / height * 50, 100 - side / height * 50)
+      };
+    })()
+    : null;
 
   useEffect(() => {
     let active = true;
@@ -115,6 +246,7 @@ export default function EventsAdminPage() {
   const startNewEvent = () => {
     setSelectedId('');
     setForm(blankEvent());
+    setTicketTemplateSize(null);
     setSearch('');
     setError('');
     setNotice('');
@@ -123,6 +255,7 @@ export default function EventsAdminPage() {
   const chooseEvent = (event: EventRecord) => {
     setSelectedId(event.id);
     setForm(eventToForm(event));
+    setTicketTemplateSize(null);
     setSearch('');
     setError('');
     setNotice('');
@@ -169,42 +302,41 @@ export default function EventsAdminPage() {
     setError('');
     setCompressingImage(true);
     try {
-      const bitmap = await createImageBitmap(file);
-      let canvas: HTMLCanvasElement;
-      try {
-        const maxDimension = 1600;
-        const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
-        canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error('Your browser could not prepare this image.');
-        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      } finally {
-        bitmap.close();
-      }
-
-      let quality = 0.82;
-      let blob: Blob | null = null;
-      for (let attempt = 0; attempt < 7; attempt++) {
-        blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
-        if (blob && blob.size <= 500 * 1024) break;
-        quality = Math.max(0.45, quality - 0.08);
-      }
-      if (!blob || blob.size > 600 * 1024) {
-        throw new Error('This image could not be compressed small enough. Choose a simpler or smaller image.');
-      }
-      const imageData = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the compressed image.'));
-        reader.onerror = () => reject(new Error('Could not read the compressed image.'));
-        reader.readAsDataURL(blob);
-      });
-      setForm(current => ({ ...current, imageData, imageUrl: '' }));
+      const image = await compressImageToJpeg(file, 500 * 1024, 600 * 1024);
+      setForm(current => ({ ...current, imageData: image.dataUrl, imageUrl: '' }));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not prepare the selected image.');
     } finally {
       setCompressingImage(false);
+    }
+  };
+
+  const handleTicketTemplateFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Choose a JPG, PNG, or WebP ticket template.');
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      setError('Choose a ticket template smaller than 12 MB.');
+      return;
+    }
+
+    setError('');
+    setPreparingTicketTemplate(true);
+    try {
+      const image = await compressImageToJpeg(file, 500 * 1024);
+      if (Math.min(image.width, image.height) < 320) {
+        throw new Error('Ticket templates must be at least 320 pixels on their shortest side.');
+      }
+      setForm(current => ({ ...current, ticketTemplateData: image.dataUrl }));
+      setTicketTemplateSize({ width: image.width, height: image.height });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not prepare the ticket template.');
+    } finally {
+      setPreparingTicketTemplate(false);
     }
   };
 
@@ -219,7 +351,12 @@ export default function EventsAdminPage() {
         key: field.type === 'email' ? 'email' : field.key,
         options: field.type === 'select' ? field.options : []
       }));
-      const result = await saveEvent({ ...form, fields }, selectedId || undefined);
+      const emailScheduledAt = form.emailMode === 'scheduled'
+        ? new Date(form.emailScheduledAt).toISOString()
+        : '';
+      const { startsDate, startsTime, ...eventForm } = form;
+      const startsAt = startsDate ? `${startsDate}${startsTime ? `T${startsTime}` : ''}` : '';
+      const result = await saveEvent({ ...eventForm, startsAt, emailScheduledAt, fields }, selectedId || undefined);
       const saved = { ...result.event, registrationCount: selectedEvent?.registrationCount || 0 };
       setEvents(current => selectedId
         ? current.map(item => item.id === selectedId ? saved : item)
@@ -291,6 +428,62 @@ export default function EventsAdminPage() {
     }
   };
 
+  const handleSendRegistrationEmail = async (registration: EventRegistration) => {
+    if (!selectedId) return;
+    setSendingRegistrationId(registration.id);
+    setError('');
+    setNotice('');
+    try {
+      await sendEventRegistrationEmail(selectedId, registration.id);
+      setRegistrations(current => current.map(item => item.id === registration.id
+        ? { ...item, emailStatus: 'sent', emailSentAt: new Date().toISOString(), emailError: '', emailRetryAfter: '' }
+        : item));
+      setNotice(`Confirmation email sent to ${registration.email}.`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not send this confirmation email.';
+      setError(message);
+      try {
+        const result = await getEventRegistrations(selectedId, search);
+        setRegistrations(result.registrations || []);
+      } catch (refreshError) {
+        const refreshMessage = refreshError instanceof Error ? refreshError.message : 'Could not refresh registration status.';
+        setError(`${message} ${refreshMessage}`);
+      }
+    } finally {
+      setSendingRegistrationId('');
+    }
+  };
+
+  const handleSendAllRegistrationEmails = async () => {
+    if (!selectedId || !selectedEvent) return;
+    const total = selectedEvent.registrationCount || 0;
+    if (!total) return;
+    const confirmation = bulkEmailScope === 'all'
+      ? `Queue confirmation emails for all ${total} registrations? Candidates who have already received one will get another email.`
+      : bulkEmailScope === 'sent'
+        ? 'Resend confirmation emails only to candidates who have already received one?'
+        : 'Queue confirmation emails only for candidates who have not yet received one?';
+    if (!window.confirm(confirmation)) return;
+    setQueueingAllEmails(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = await sendAllEventRegistrationEmails(selectedId, bulkEmailScope);
+      setNotice(`${result.queued} confirmation emails queued. They will be sent in batches as the scheduler runs.`);
+      try {
+        const refreshed = await getEventRegistrations(selectedId, search);
+        setRegistrations(refreshed.registrations || []);
+      } catch (refreshError) {
+        const message = refreshError instanceof Error ? refreshError.message : 'Could not refresh registration status.';
+        setError(message);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not queue confirmation emails.');
+    } finally {
+      setQueueingAllEmails(false);
+    }
+  };
+
   const typeOptions: Array<{ value: EventFieldType; label: string }> = [
     { value: 'text', label: 'Short text' },
     { value: 'email', label: 'Email' },
@@ -337,8 +530,13 @@ export default function EventsAdminPage() {
                   <input required maxLength={120} value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} />
                 </label>
                 <label className={styles.control}>
-                  <span>Date and time</span>
-                  <input type="datetime-local" value={form.startsAt} onChange={event => setForm({ ...form, startsAt: event.target.value })} />
+                  <span>Event date (DD/MM/YYYY)</span>
+                  <input type="date" value={form.startsDate} onChange={event => setForm(current => ({ ...current, startsDate: event.target.value }))} />
+                  {form.startsDate ? <small>{formatEventDate(form.startsDate)}</small> : null}
+                </label>
+                <label className={styles.control}>
+                  <span>Event time</span>
+                  <input type="time" value={form.startsTime} onChange={event => setForm(current => ({ ...current, startsTime: event.target.value }))} />
                 </label>
                 <label className={styles.control}>
                   <span>Location</span>
@@ -467,6 +665,214 @@ export default function EventsAdminPage() {
                 ))}
               </div>
               <p className={styles.helpText}>Email is required to identify each registration.</p>
+              <div className={styles.fieldsHeading}>
+                <div>
+                  <h3>Ticket number &amp; QR design</h3>
+                  <p>Each new registration gets this event prefix and a unique four-digit random suffix.</p>
+                </div>
+              </div>
+              <div className={styles.formGrid}>
+                <label className={`${styles.ticketQrToggle} ${styles.fullWidth}`}>
+                  <input
+                    type="checkbox"
+                    checked={form.includeTicketQr}
+                    onChange={event => setForm(current => ({ ...current, includeTicketQr: event.target.checked }))}
+                  />
+                  Attach the QR ticket to confirmation emails
+                </label>
+                <p className={`${styles.helpText} ${styles.fullWidth}`}>
+                  When disabled, the email still includes the ticket number but no QR image is generated or attached.
+                </p>
+                <label className={styles.control}>
+                  <span>Ticket prefix</span>
+                  <input
+                    required
+                    maxLength={16}
+                    pattern="[A-Za-z0-9]{2,16}"
+                    value={form.ticketPrefix}
+                    onChange={event => setForm(current => ({
+                      ...current,
+                      ticketPrefix: event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+                    }))}
+                    placeholder="TOPX"
+                  />
+                </label>
+                <div className={styles.ticketFormatPreview}>
+                  Example: <code>{`${form.ticketPrefix || 'TOPX'}-1234`}</code>
+                </div>
+                <label className={`${styles.control} ${styles.fullWidth}`}>
+                  <span>Upload ticket template (JPG, PNG, or WebP)</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleTicketTemplateFile}
+                    disabled={preparingTicketTemplate || saving}
+                  />
+                </label>
+                {preparingTicketTemplate ? (
+                  <p className={`${styles.helpText} ${styles.fullWidth}`}>Preparing ticket template…</p>
+                ) : null}
+                {form.ticketTemplateData ? (
+                  <>
+                    <button
+                      className={`${styles.secondaryButton} ${styles.fullWidth}`}
+                      type="button"
+                      onClick={() => {
+                        setForm(current => ({ ...current, ticketTemplateData: '' }));
+                        setTicketTemplateSize(null);
+                      }}
+                    >
+                      Remove ticket template
+                    </button>
+                    <div className={`${styles.ticketTemplatePreview} ${styles.fullWidth}`}>
+                      <img
+                        src={form.ticketTemplateData}
+                        alt="Ticket template preview"
+                        onLoad={event => setTicketTemplateSize({
+                          width: event.currentTarget.naturalWidth,
+                          height: event.currentTarget.naturalHeight
+                        })}
+                      />
+                      {ticketQrPreview ? (
+                        <div
+                          className={styles.ticketQrOverlay}
+                          style={{
+                            left: `${ticketQrPreview.x}%`,
+                            top: `${ticketQrPreview.y}%`,
+                            width: `${ticketQrPreview.width}%`
+                          }}
+                          role="img"
+                          aria-label="QR code placement preview"
+                        >
+                          <QrCode aria-hidden="true" />
+                        </div>
+                      ) : null}
+                    </div>
+                    <label className={styles.control}>
+                      <span>QR horizontal center: {form.ticketQrX}%</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={form.ticketQrX}
+                        onChange={event => setForm(current => ({ ...current, ticketQrX: Number(event.target.value) }))}
+                      />
+                    </label>
+                    <label className={styles.control}>
+                      <span>QR vertical center: {form.ticketQrY}%</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={form.ticketQrY}
+                        onChange={event => setForm(current => ({ ...current, ticketQrY: Number(event.target.value) }))}
+                      />
+                    </label>
+                    <label className={styles.control}>
+                      <span>QR panel size: {form.ticketQrSize}% of shorter edge</span>
+                      <input
+                        type="range"
+                        min={30}
+                        max={65}
+                        value={form.ticketQrSize}
+                        onChange={event => setForm(current => ({ ...current, ticketQrSize: Number(event.target.value) }))}
+                      />
+                    </label>
+                    <p className={`${styles.helpText} ${styles.fullWidth}`}>
+                      Use a template with clear space for the QR. The final image attaches to each confirmation email, with the QR generated from that registration’s ticket number.
+                    </p>
+                  </>
+                ) : (
+                  <p className={`${styles.helpText} ${styles.fullWidth}`}>
+                    Without a template, confirmation emails continue to attach a plain QR image. Each prefix supports up to 10,000 unique ticket numbers. Templates must be at least 320 pixels on the shorter side and under 500 KB after compression.
+                  </p>
+                )}
+              </div>
+              <div className={styles.fieldsHeading}>
+                <div>
+                  <h3>Confirmation emails</h3>
+                  <p>Choose when the confirmation is sent and customize the message for this event.</p>
+                </div>
+              </div>
+              <div className={styles.formGrid}>
+                <label className={styles.control}>
+                  <span>Delivery timing</span>
+                  <select
+                    value={form.emailMode}
+                    onChange={event => {
+                      const emailMode = event.target.value as EventForm['emailMode'];
+                      setForm(current => ({
+                        ...current,
+                        emailMode,
+                        emailScheduledAt: emailMode === 'scheduled' ? current.emailScheduledAt : ''
+                      }));
+                    }}
+                  >
+                    <option value="immediate">Send immediately after registration</option>
+                    <option value="scheduled">Send at a scheduled date and time</option>
+                    <option value="manual">Hold for an admin to send later</option>
+                  </select>
+                </label>
+                {form.emailMode === 'scheduled' ? (
+                  <label className={styles.control}>
+                    <span>Send date and time</span>
+                    <input
+                      type="datetime-local"
+                      required
+                      min={dateTimeLocalValue(new Date().toISOString())}
+                      value={form.emailScheduledAt}
+                      onChange={event => setForm(current => ({ ...current, emailScheduledAt: event.target.value }))}
+                    />
+                  </label>
+                ) : null}
+                <label className={`${styles.control} ${styles.fullWidth}`}>
+                  <span>Email subject</span>
+                  <input
+                    required
+                    maxLength={150}
+                    value={form.emailSubject}
+                    onChange={event => setForm(current => ({ ...current, emailSubject: event.target.value }))}
+                  />
+                </label>
+                <label className={`${styles.control} ${styles.fullWidth}`}>
+                  <span>Email message</span>
+                  <textarea
+                    required
+                    maxLength={6000}
+                    rows={8}
+                    value={form.emailBody}
+                    onChange={event => setForm(current => ({ ...current, emailBody: event.target.value }))}
+                  />
+                </label>
+                <div className={`${styles.emailHelp} ${styles.fullWidth}`}>
+                  <p>
+                    Placeholders: <code>{'{{name}}'}</code>, <code>{'{{email}}'}</code>, <code>{'{{eventTitle}}'}</code>,{' '}
+                    <code>{'{{eventDate}}'}</code>, <code>{'{{eventTime}}'}</code>, <code>{'{{location}}'}</code>,{' '}
+                    <code>{'{{ticketNumber}}'}</code>,{' '}
+                    <code>{'{{qrCode}}'}</code>.
+                  </p>
+                  <p>The event time is added on its own line, including for older email templates.</p>
+                  <p>{form.includeTicketQr
+                    ? 'Every registration gets a unique ticket number and a matching QR code attached to the email.'
+                    : 'The ticket number remains in the email, but no QR code is attached.'}</p>
+                  {form.emailMode === 'scheduled' ? <p>Scheduled messages are processed about every five minutes.</p> : null}
+                  {form.emailMode === 'manual' ? <p>Use “Send now” beside a registration when you are ready.</p> : null}
+                  <div className={styles.emailPreview}>
+                    <strong>Preview</strong>
+                    <b>{form.emailSubject.replace(/\{\{\s*eventTitle\s*\}\}/g, form.title || 'Event title')}</b>
+                    <pre>{ensureEventTimePlaceholder(form.emailBody)
+                      .replace(/\{\{\s*name\s*\}\}/g, 'Alex Morgan')
+                      .replace(/\{\{\s*email\s*\}\}/g, 'alex@example.com')
+                      .replace(/\{\{\s*eventTitle\s*\}\}/g, form.title || 'Event title')
+                      .replace(/\{\{\s*eventDate\s*\}\}/g, formatEventDate(form.startsDate))
+                      .replace(/\{\{\s*eventTime\s*\}\}/g, form.startsTime || 'To be announced')
+                      .replace(/\{\{\s*location\s*\}\}/g, form.location || 'To be announced')
+                      .replace(/\{\{\s*ticketNumber\s*\}\}/g, `${form.ticketPrefix || 'TOPX'}-1234`)
+                      .replace(/\{\{\s*qrCode\s*\}\}/g, form.includeTicketQr ? 'Your unique QR ticket is attached. Please show it at check-in.' : '')
+                      .replace(/Your unique QR ticket is attached\. Please show it at check-in\./g, form.includeTicketQr ? 'Your unique QR ticket is attached. Please show it at check-in.' : '')}</pre>
+                  </div>
+                </div>
+              </div>
               <div className={styles.formActions}>
                 {selectedId ? (
                   <button
@@ -480,8 +886,8 @@ export default function EventsAdminPage() {
                     {deleting ? 'Deleting…' : 'Delete event'}
                   </button>
                 ) : <div />}
-                <button className={styles.primaryButton} type="submit" disabled={saving || deleting || loadingEvents || compressingImage}>
-                  {compressingImage ? 'Preparing image…' : saving ? 'Saving…' : selectedId ? 'Save event' : 'Create event'}
+                <button className={styles.primaryButton} type="submit" disabled={saving || deleting || loadingEvents || compressingImage || preparingTicketTemplate}>
+                  {compressingImage || preparingTicketTemplate ? 'Preparing image…' : saving ? 'Saving…' : selectedId ? 'Save event' : 'Create event'}
                 </button>
               </div>
             </form>
@@ -501,8 +907,32 @@ export default function EventsAdminPage() {
                   <button className={styles.exportButton} type="button" onClick={handleExport} disabled={exporting}>
                     <Download size={16} /> {exporting ? 'Exporting…' : 'Export CSV'}
                   </button>
+                  <select
+                    className={styles.eventSelect}
+                    aria-label="Bulk email recipients"
+                    value={bulkEmailScope}
+                    onChange={event => {
+                      const scope = event.target.value;
+                      setBulkEmailScope(scope === 'all' || scope === 'sent' ? scope : 'unsent');
+                    }}
+                    disabled={queueingAllEmails}
+                  >
+                    <option value="unsent">Only not-yet-sent</option>
+                    <option value="sent">Only already-sent (resend)</option>
+                    <option value="all">Everyone</option>
+                  </select>
+                  <button
+                    className={styles.primaryButton}
+                    type="button"
+                    onClick={handleSendAllRegistrationEmails}
+                    disabled={queueingAllEmails || Boolean(sendingRegistrationId) || !selectedEvent.registrationCount}
+                  >
+                    <Send size={15} /> {queueingAllEmails ? 'Queueing…' : bulkEmailScope === 'sent' ? 'Resend to already-sent' : bulkEmailScope === 'all' ? 'Send to everyone' : 'Send to not-yet-sent'}
+                  </button>
                 </div>
-                <p className={styles.csvHelp}>Downloads all registrations for this event with every form field and registration time.</p>
+                <p className={styles.csvHelp}>
+                  Choose already-sent candidates to resend, candidates without a sent confirmation, or everyone. Emails are queued and delivered in batches.
+                </p>
                 {loadingRegistrations ? <p className={styles.emptyState}>Loading registrations…</p> : registrations.length ? (
                   <div className={styles.registrationList}>
                     {registrations.map(registration => (
@@ -524,6 +954,45 @@ export default function EventsAdminPage() {
                             );
                           })}
                         </dl>
+                        <div className={styles.registrationEmail}>
+                          <span><strong>Ticket:</strong> {registration.ticketNumber || 'Not assigned'}</span>
+                          <span>
+                            <strong>Email:</strong>{' '}
+                            <span className={`${styles.emailStatus} ${styles[`emailStatus_${registration.emailStatus || 'legacy'}`]}`}>
+                              {registration.emailStatus === 'sent' ? 'Sent'
+                                : registration.emailStatus === 'scheduled' ? 'Scheduled'
+                                  : registration.emailStatus === 'queued' ? 'Queued to send'
+                                  : registration.emailStatus === 'manual' ? 'Waiting for admin'
+                                    : registration.emailStatus === 'sending' ? 'Sending'
+                                      : registration.emailStatus === 'failed' ? 'Failed'
+                                        : 'Not sent'}
+                            </span>
+                            {registration.emailStatus === 'scheduled' && registration.emailScheduledAt
+                              ? ` for ${new Date(registration.emailScheduledAt).toLocaleString()}`
+                              : ''}
+                          </span>
+                          {registration.emailError ? <small>{registration.emailError}</small> : null}
+                          {registration.emailRetryAfter ? (
+                            <small>
+                              Automatic retry after {new Date(registration.emailRetryAfter).toLocaleString()}
+                            </small>
+                          ) : null}
+                          {['manual', 'failed', 'legacy', 'scheduled', 'sent', 'queued'].includes(registration.emailStatus || 'legacy')
+                            || (registration.emailStatus === 'sending' && registration.emailStartedAt
+                              && Date.now() - Date.parse(registration.emailStartedAt) > 10 * 60 * 1000) ? (
+                            <button
+                              className={styles.sendEmailButton}
+                              type="button"
+                              disabled={sendingRegistrationId === registration.id}
+                              onClick={() => handleSendRegistrationEmail(registration)}
+                            >
+                              {sendingRegistrationId === registration.id
+                                ? 'Sending…'
+                                : registration.emailStatus === 'sent' ? 'Resend email'
+                                  : registration.emailStatus === 'failed' || registration.emailStatus === 'sending' ? 'Retry email' : 'Send now'}
+                            </button>
+                          ) : null}
+                        </div>
                       </article>
                     ))}
                   </div>
