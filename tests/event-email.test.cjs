@@ -289,3 +289,17 @@ test('scheduled and manual email workflows are protected and retryable', () => {
   const workflow = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'send-event-emails.yml'), 'utf8');
   assert.match(workflow, /cron: '\*\/5 \* \* \* \*'/);
 });
+
+test('event attendance check-in is event-scoped and prevents duplicate scans', () => {
+  const registry = fs.readFileSync(path.join(__dirname, '..', 'lib', 'api', 'route-registry.cjs'), 'utf8');
+  assert.match(registry, /ADD COLUMN IF NOT EXISTS checked_in_at timestamptz/);
+  const start = registry.indexOf("app.post('/api/admin/events/:id/registrations/check-in'");
+  const end = registry.indexOf("app.post('/api/admin/events/:id/registrations/send-all'", start);
+  assert.ok(start >= 0 && end > start, 'attendance check-in route exists before bulk email route');
+  const route = registry.slice(start, end);
+  assert.match(route, /WHERE event_id = \$\{event\.id\} AND ticket_number = \$\{ticketNumber\}/);
+  assert.match(route, /AND checked_in_at IS NULL/);
+  assert.match(route, /alreadyCheckedIn/);
+  assert.match(registry, /checkedInAt: row\.checked_in_at/);
+  assert.match(registry, /'Attendance status', 'Checked in at'/);
+});

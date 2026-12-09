@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../../src/components/AdminLayout';
-import { exportEventRegistrations, getEventRegistrations, getEvents, saveEvent, deleteEvent, sendEventRegistrationEmail, sendAllEventRegistrationEmails } from '../../src/services/api';
+import { checkInEventRegistration, exportEventRegistrations, getEventRegistrations, getEvents, saveEvent, deleteEvent, sendEventRegistrationEmail, sendAllEventRegistrationEmails } from '../../src/services/api';
 import { EventField, EventFieldType, EventRecord, EventRegistration } from '../../src/types';
-import { CalendarDays, Check, CircleAlert, Download, Plus, QrCode, Search, Send, Trash2, X } from 'lucide-react';
+import { CalendarDays, Check, CircleAlert, Download, Plus, QrCode, ScanLine, Search, Send, Trash2, X } from 'lucide-react';
+import { AttendanceScanner } from './AttendanceScanner';
 import styles from './events.module.css';
 
 const defaultFields: EventField[] = [
@@ -193,6 +194,7 @@ export default function EventsAdminPage() {
   const [exporting, setExporting] = useState(false);
   const [sendingRegistrationId, setSendingRegistrationId] = useState('');
   const [queueingAllEmails, setQueueingAllEmails] = useState(false);
+  const [attendanceScannerOpen, setAttendanceScannerOpen] = useState(false);
   const [bulkEmailScope, setBulkEmailScope] = useState<'all' | 'sent' | 'unsent'>('unsent');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -482,6 +484,15 @@ export default function EventsAdminPage() {
     } finally {
       setQueueingAllEmails(false);
     }
+  };
+
+  const handleCheckIn = async (ticketNumber: string) => {
+    if (!selectedId) throw new Error('Select an event before checking in a ticket.');
+    const result = await checkInEventRegistration(selectedId, ticketNumber);
+    setRegistrations(current => current.map(registration => registration.id === result.attendee.id
+      ? { ...registration, checkedInAt: result.checkedInAt }
+      : registration));
+    return result;
   };
 
   const typeOptions: Array<{ value: EventFieldType; label: string }> = [
@@ -899,6 +910,22 @@ export default function EventsAdminPage() {
             </div>
             {selectedEvent ? (
               <>
+                <div className={styles.attendanceToolbar}>
+                  <span>
+                    <strong>{registrations.filter(registration => registration.checkedInAt).length}</strong>
+                    {' checked in out of '}
+                    <strong>{registrations.length}</strong>
+                    {search ? ' matching registrations' : ' registrations'}
+                  </span>
+                  <button
+                    className={attendanceScannerOpen ? styles.secondaryButton : styles.primaryButton}
+                    type="button"
+                    onClick={() => setAttendanceScannerOpen(open => !open)}
+                  >
+                    <ScanLine size={15} /> {attendanceScannerOpen ? 'Close scanner' : 'Open attendance scanner'}
+                  </button>
+                </div>
+                {attendanceScannerOpen ? <AttendanceScanner onCheckIn={handleCheckIn} /> : null}
                 <div className={styles.registrationTools}>
                   <label className={styles.searchBox}>
                     <Search size={16} />
@@ -956,6 +983,12 @@ export default function EventsAdminPage() {
                         </dl>
                         <div className={styles.registrationEmail}>
                           <span><strong>Ticket:</strong> {registration.ticketNumber || 'Not assigned'}</span>
+                          <span className={registration.checkedInAt ? styles.checkedInLabel : styles.notCheckedInLabel}>
+                            <strong>Attendance:</strong>{' '}
+                            {registration.checkedInAt
+                              ? `Checked in at ${new Date(registration.checkedInAt).toLocaleString()}`
+                              : 'Not checked in'}
+                          </span>
                           <span>
                             <strong>Email:</strong>{' '}
                             <span className={`${styles.emailStatus} ${styles[`emailStatus_${registration.emailStatus || 'legacy'}`]}`}>

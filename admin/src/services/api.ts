@@ -1,5 +1,5 @@
 // Admin API service — centralized HTTP client for all admin panel API calls
-import type { EventField, EventRecord, EventRegistration, GalleryCategoryRecord, GalleryEventRecord, GalleryPhoto, GallerySponsorRecord, StreakRewardClaim } from '../types';
+import type { EventCheckInResponse, EventField, EventRecord, EventRegistration, GalleryCategoryRecord, GalleryEventRecord, GalleryPhoto, GallerySponsorRecord, StreakRewardClaim } from '../types';
 
 const API_BASE = '';  // Proxied through Next.js rewrites to backend
 
@@ -158,6 +158,12 @@ export const getEventRegistrations = (id: string, query = '') => {
     `/api/admin/events/${encodeURIComponent(id)}/registrations${qs}`
   );
 };
+
+export const checkInEventRegistration = (eventId: string, ticketNumber: string) =>
+  request<EventCheckInResponse>(
+    `/api/admin/events/${encodeURIComponent(eventId)}/registrations/check-in`,
+    { method: 'POST', body: JSON.stringify({ ticketNumber }) }
+  );
 
 export const sendEventRegistrationEmail = (eventId: string, registrationId: string) =>
   request<{ success: boolean; registrationId: string; ticketNumber: string; emailStatus: 'sent' }>(

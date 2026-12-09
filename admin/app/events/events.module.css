@@ -60,6 +60,27 @@
 .exportButton:hover { border-color: var(--accent); color: var(--accent); }
 .exportButton:disabled { opacity: .6; cursor: wait; }
 .csvHelp { margin-bottom: 13px; }
+.attendanceToolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 14px; color: var(--text-secondary); font-size: 12px; }
+.attendanceToolbar strong { color: var(--text-primary); }
+.scannerPanel { display: grid; gap: 13px; margin: 0 0 16px; padding: 15px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-card); }
+.scannerHeader { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.scannerHeader h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 5px; color: var(--text-primary); font-size: 14px; }
+.scannerHeader h3 svg { color: var(--accent); }
+.scannerHeader p, .scannerHint { margin: 0; color: var(--text-secondary); font-size: 11px; }
+.cameraFrame { position: relative; overflow: hidden; width: min(100%, 560px); max-height: 360px; justify-self: center; border-radius: 9px; background: #111827; }
+.cameraFrame video { display: block; width: 100%; max-height: 360px; object-fit: cover; }
+.cameraOverlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: #fff; background: rgba(0, 0, 0, .55); font-size: 12px; }
+.scannerCameraError { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--danger); font-size: 11px; }
+.manualTicketForm { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 9px; }
+.checkedInLabel { color: #087443; }
+.notCheckedInLabel { color: var(--text-muted); }
+.checkInResult { display: flex; align-items: flex-start; gap: 9px; padding: 11px; border-radius: 8px; font-size: 12px; }
+.checkInResult > svg { flex: 0 0 auto; margin-top: 1px; }
+.checkInResult div { display: grid; gap: 4px; }
+.checkInResult span { overflow-wrap: anywhere; font-size: 11px; }
+.checkInResult_checked-in { color: #087443; background: var(--success-soft); }
+.checkInResult_already-checked-in { color: #a16207; background: #fef3c7; }
+.checkInResult_error { color: var(--danger); background: var(--danger-soft); }
 .registrationList { display: grid; max-height: 660px; gap: 9px; overflow: auto; }
 .registrationCard { padding: 13px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-card); }
 .registrationTop { display: flex; justify-content: space-between; gap: 12px; color: var(--text-primary); font-size: 12px; }
@@ -97,6 +118,8 @@
   .requiredToggle { grid-column: 1; }
   .iconButton { grid-column: 2; justify-self: end; }
   .registrationTools { align-items: stretch; flex-direction: column; }
+  .attendanceToolbar, .scannerHeader { align-items: stretch; flex-direction: column; }
+  .manualTicketForm { grid-template-columns: 1fr; }
   .uploadButton { min-height: 37px; }
   .registrationCard dl { grid-template-columns: 1fr; }
   .registrationTop { align-items: flex-start; flex-direction: column; gap: 4px; }

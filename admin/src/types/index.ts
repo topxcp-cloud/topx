@@ -179,6 +179,19 @@ export interface EventRegistration {
   emailStartedAt?: string;
   emailError?: string;
   emailRetryAfter?: string;
+  checkedInAt?: string;
+}
+
+export interface EventCheckInResponse {
+  success: boolean;
+  alreadyCheckedIn: boolean;
+  checkedInAt: string;
+  attendee: {
+    id: string;
+    name: string;
+    email: string;
+    ticketNumber: string;
+  };
 }
 
 export interface StreakRewardClaim {
